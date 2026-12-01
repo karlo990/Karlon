@@ -37,3 +37,18 @@ def test_csv_and_vcf(tmp_path):
     assert vcf.count("BEGIN:VCARD") == 2
     assert "TEL;TYPE=CELL:+263712202987" in vcf
     assert "FN:KCER Guest 2987" in vcf
+
+
+def test_read_whatsapp_chats_uses_the_saved_login(monkeypatch):
+    import sys
+    import types
+    closed = []
+    fake = types.SimpleNamespace(
+        launch_page=lambda headless: (types.SimpleNamespace(stop=lambda: closed.append("pw")),
+                                      types.SimpleNamespace(close=lambda: closed.append("ctx")), "page"),
+        get_all_chat_rows=lambda page: [{"name": "+263 71 220 2987", "preview": "pics?"}, {"name": "Mum", "preview": "hi"}],
+    )
+    monkeypatch.setitem(sys.modules, "wa_bridge", fake)
+    chats = ex.read_whatsapp_chats()
+    assert closed == ["ctx", "pw"]
+    assert [c["phone"] for c in ex.unsaved_contacts(chats, "KCER Guest")] == ["+263712202987"]

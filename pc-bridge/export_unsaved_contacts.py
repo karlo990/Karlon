@@ -14,6 +14,7 @@ you can rename them later. Group chats and saved contacts are left out.
 
   python export_unsaved_contacts.py                  # all unsaved numbers
   python export_unsaved_contacts.py --zw-only        # only +263 numbers
+  python export_unsaved_contacts.py --from-whatsapp  # read WhatsApp itself (stop Karlon first)
   python export_unsaved_contacts.py --prefix "Client" --label "Clients" --out C:\\Users\\me\\Desktop
 """
 
@@ -85,15 +86,39 @@ def fetch_chats() -> list[dict]:
     return r.json()
 
 
+def read_whatsapp_chats() -> list[dict]:
+    """Every chat in WhatsApp's own sidebar, read with the bridge's saved
+    WhatsApp login (no QR). Karlon must be stopped: one browser at a time can
+    use that login."""
+    import wa_bridge   # heavy (Playwright); only needed here
+
+    pw, ctx, page = wa_bridge.launch_page(headless=True)
+    try:
+        rows = wa_bridge.get_all_chat_rows(page)
+    finally:
+        try:
+            ctx.close()
+        finally:
+            pw.stop()
+    return [{"name": r.get("name"), "wa_name": r.get("name"), "last_text": r.get("preview"), "last_at": ""}
+            for r in rows]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Save unsaved WhatsApp numbers as a contacts file.")
     ap.add_argument("--prefix", default="KCER Guest", help='name before the last 4 digits (default "KCER Guest")')
     ap.add_argument("--label", default="KarlCon Guests", help='contact group/label (default "KarlCon Guests")')
     ap.add_argument("--zw-only", action="store_true", help="only Zimbabwe (+263) numbers")
     ap.add_argument("--out", default=".", help="folder for the two files (default: this folder)")
+    ap.add_argument("--from-whatsapp", action="store_true",
+                    help="read the chats from WhatsApp itself instead of the Karlon server (stop Karlon first)")
     args = ap.parse_args()
 
-    contacts = unsaved_contacts(fetch_chats(), args.prefix, args.zw_only)
+    chats = read_whatsapp_chats() if args.from_whatsapp else fetch_chats()
+    contacts = unsaved_contacts(chats, args.prefix, args.zw_only)
+    if not contacts and not args.from_whatsapp:
+        print("The Karlon server has no unsaved-number chats right now. Read WhatsApp directly instead:\n"
+              "  .\\karlon_status.ps1 -Pause   then   python export_unsaved_contacts.py --from-whatsapp")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     write_csv(contacts, out / "unsaved_contacts.csv", args.label)
