@@ -43,6 +43,7 @@ powershell -ExecutionPolicy Bypass -File .\install_karlon.ps1 -AutoLogon   # Adm
 .\karlon_status.ps1 -Pause     # stop, and stay stopped after a restart (-Resume to start again)
 .\karlon_status.ps1 -Kill      # the same, at once (no clean WhatsApp close)
 powershell -ExecutionPolicy Bypass -File .\uninstall_karlon.ps1 # remove it, settings restored
+python export_unsaved_contacts.py                               # unsaved WhatsApp numbers -> unsaved_contacts.csv + .vcf for your phone
 ```
 
 `karlon_login.py` pauses Karlon, opens a visible WhatsApp window (scan the QR;
